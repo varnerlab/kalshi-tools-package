@@ -1,6 +1,6 @@
 # KalshiTools: design
 
-Date: 2026-12-17. Status: draft, waiting for the user's approval.
+Date: 2026-12-17. Status: approved by the user on 2026-12-17.
 
 ## Why
 

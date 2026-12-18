@@ -89,3 +89,31 @@ and [fixtures](../../../test/fixtures) hold the worked examples and their expect
     contracts. For the 14 mention markets, report matching and unmatched minutes,
     closing quotes, volumes and trade IDs. Investigate differences before revising
     the calculations. Leave the choice of which download to keep to the user.
+
+## Acceptance results · December 18, 2026
+
+All four checks completed on Julia 1.13.5. The active recording continued to
+grow during testing. The counts in the table come from the final recording
+check, which finished loading at 12:09:42 UTC.
+
+| Check | Result |
+| --- | --- |
+| Oracle recording | The loader read 208,850 deltas, 14 snapshots and 955 trades from 14 markets in 1.77 seconds. The recording used 37.7 MB in memory. Each of the 14 initial gaps ended at the first snapshot. |
+| Active recording | The loader read 1,271,708 deltas, 465 snapshots and 8,559 trades in 5.89 seconds. The recording used 216.1 MB. The next heartbeat counted 12 more deltas and the same numbers of snapshots and trades. Both disconnects affected all 115 markets. The recorder remained active. |
+| Oracle earnings and revenue | All 3,735 original candle objects and all 169 trade IDs matched across 18 markets. Volume totaled 30,149.08 contracts. Both folders remain available. |
+| Oracle mentions | All 955 trade IDs matched. Of 21,219 market-minute pairs present in both sources, 20,522 closing bids, 19,513 closing asks and all 21,219 volumes matched exactly. |
+
+Neither recording had skipped lines or discarded deltas. The active recording
+had 115 initial gaps and 230 disconnect gaps. The Oracle recording had no
+interruptions after the initial snapshots.
+
+For 18,816 market-minute pairs, all three candle values matched exactly.
+The other 2,403 differences were empty sides. The exchange reported zero for
+697 absent bids and one dollar for 1,706 absent asks. The replay keeps
+`missing` because no resting order established a price. No difference
+required shifting a candle to a neighboring minute.
+
+The recording covered 378 market-minutes before the first downloaded candle
+for the corresponding market and 1,377 after the last. The four candles
+present only in the download ended at 22:05 UTC on December 13. The first
+recorded message arrived in the period ending at 22:06 UTC.

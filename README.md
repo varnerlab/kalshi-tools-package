@@ -96,6 +96,14 @@ Supply UTC times as Julia `DateTime` values. Recordings use the exchange's
 send time for messages and the recorder's clock for logged events. Downloads
 use the trade creation time. Times retain millisecond precision.
 
+Use `trades(r; quotes=true)` to compare each recorded execution with its
+market's last observation in `book(r)` strictly before the trade's millisecond.
+The result includes `quote_time`, `bid`, `ask` and the YES trade price's
+`location` relative to those prices. The flag `tied` marks trades that share a
+millisecond with a book observation in that market. The earlier quote can
+differ from the one available at execution. Downloads lack the individual
+quote updates needed for this comparison.
+
 ## Gaps and empty books
 
 A snapshot replaces all resting orders in a market. A delta changes the

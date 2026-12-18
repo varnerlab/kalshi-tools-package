@@ -125,24 +125,48 @@ function _rows(table, market, from, to)
 end
 
 """
-    trades(x; market=nothing, from=nothing, to=nothing)
+    trades(x; market=nothing, from=nothing, to=nothing, quotes=false)
 
 ### Arguments
 Supply a recording or download. Optionally select one ticker and inclusive UTC
 bounds. Recordings use the exchange send time and downloads use the trade creation time.
+For a recording, set `quotes=true` to compare executions with earlier YES quotes.
 
 ### Returns
 Each row gives the time, market, YES and NO prices in dollars, contract count,
 side taken by the initiating trader and trade ID.
 
+With `quotes=true`, the columns `bid`, `ask` and `quote_time` describe the
+market's last observation in `book(r)` strictly before the trade's millisecond,
+even if it precedes the requested window. The flag `tied` indicates an observation
+in the same market and millisecond as the trade. Timestamps alone cannot establish
+the order of events within a tie.
+
+For two-sided quotes, `location` compares the YES trade price with the earlier
+bid and ask. Its values are `below bid`, `at bid`, `inside`, `at ask` and
+`above ask`. The labels `one side` and `no quote` identify incomplete quotes.
+
 ### Throws
-An `ArgumentError` identifies an unknown market or invalid window.
+An `ArgumentError` identifies an unknown market, invalid window or a request
+for quote updates from a download.
 """
-function trades(x::_Dataset; market=nothing, from=nothing, to=nothing)
+function trades(x::_Dataset; market=nothing, from=nothing, to=nothing, quotes::Bool=false)
+
+    # Only recordings have the individual observations needed to match quotes -
+    _window(x, market, from, to)
+    if quotes && !(x isa KalshiRecording)
+        throw(ArgumentError("quotes=true requires a KalshiRecording"))
+    end
 
     # Omit the recorder's receive clock and subscription count -
-    _window(x, market, from, to)
-    return x.trades[_rows(x.trades, market, from, to), [:time, :market, :yes_price, :no_price, :count, :taker, :id]]
+    columns = [:time, :market, :yes_price, :no_price, :count, :taker, :id]
+    tape = x.trades[_rows(x.trades, market, from, to), columns]
+
+    # Include observations before the selected window in the comparison -
+    if quotes
+        _quotes!(tape, x.tops)
+    end
+    return tape
 end
 
 """

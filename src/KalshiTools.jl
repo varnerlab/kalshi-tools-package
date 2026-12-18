@@ -15,6 +15,7 @@ include("Types.jl")
 include("Reading.jl")
 include("Replay.jl")
 include("Recording.jl")
+include("Quotes.jl")
 
 # Aggregate observations and read or create download folders -
 include("Candles.jl")

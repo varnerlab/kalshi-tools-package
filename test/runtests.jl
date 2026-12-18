@@ -21,6 +21,7 @@ include("setup.jl")
     include("reading.jl")
     include("replay.jl")
     include("recording.jl")
+    include("quotes.jl")
 
     # Check snapshot, candles, download, fetch -
     include("snapshot.jl")

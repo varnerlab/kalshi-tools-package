@@ -9,26 +9,28 @@ The package reads each folder into memory. KalshiSDK handles recording.
 KalshiTools makes only read requests to the exchange. Order placement, simulated
 fills and plotting are outside the package.
 
+KalshiTools is an unofficial package. Kalshi did not write it, and does not endorse or
+support it. The documentation is published at
+[varnerlab.org/kalshi-tools-package](https://varnerlab.org/kalshi-tools-package/dev/).
+
 ## Install
 
-Use Julia 1.11 or later and put `gzip` on your search path. The package depends
-on the private [KalshiSDK repository](https://github.com/varnerlab/kalshi-sdk).
-From the KalshiTools directory, install the dependencies listed in
-[Project.toml](Project.toml).
+Use Julia 1.11 or later and put `gzip` on your search path. KalshiTools depends on
+[KalshiSDK](https://github.com/varnerlab/kalshi-sdk), which is not in Julia's General
+registry, so add KalshiSDK first and then KalshiTools.
+
+```julia
+# Add both packages from their GitHub repositories -
+using Pkg  # Julia package manager
+Pkg.add(url="https://github.com/varnerlab/kalshi-sdk.git")
+Pkg.add(url="https://github.com/varnerlab/kalshi-tools-package.git")
+```
+
+To work on KalshiTools itself, clone its repository and install the dependencies
+listed in [Project.toml](Project.toml) from the repository folder.
 
 ```sh
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
-```
-
-If Julia cannot clone KalshiSDK, set `JULIA_PKG_USE_CLI_GIT=true` so Julia uses
-your command-line Git login. To use KalshiTools in a separate notebook environment,
-activate that environment and run the following commands from the KalshiTools directory.
-
-```julia
-# Add the private dependency and use the local KalshiTools source -
-using Pkg  # Julia package manager
-Pkg.add(url="https://github.com/varnerlab/kalshi-sdk.git", rev="main")
-Pkg.develop(path=pwd())
 ```
 
 ## Read a recording
@@ -44,8 +46,9 @@ bids to buy YES and NO contracts. A NO bid of 55 cents offers the other trader
 a YES contract for 45 cents. The highest NO bid therefore sets the lowest
 YES selling price, called the ask.
 
-The example uses the Oracle recording in the neighboring KalshiSDK directory.
-Start Julia with `julia --project=.` from the KalshiTools directory.
+The example reads a recording of the markets on Oracle's December 2026 earnings call
+from `../kalshi-api-sdk/recordings`, the folder where the KalshiSDK recorder writes by
+default. Replace the path and the ticker with those of your own recording.
 
 ```julia
 # Load the recording and select the Oracle market for a mention of AMD -

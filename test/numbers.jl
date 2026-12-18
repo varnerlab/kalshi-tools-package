@@ -12,7 +12,7 @@
     @test_throws ArgumentError KalshiTools._size("1.005")
     @test_throws ArgumentError KalshiTools._size("abc")
 
-    # sizes add without rounding error: 10.00 + 3 × 0.10 is exactly 10.3 -
+    # Check that 10.00 + 3 × 0.10 gives exactly 10.30 contracts -
     total = KalshiTools._size("10.00")
     for k in 1:3
 
@@ -22,6 +22,7 @@
     @test KalshiTools._contracts(total) == 10.3
     @test KalshiTools._dollars(4200) == 0.42
 
+    # Compare Unix milliseconds with ISO timestamps of varying precision -
     @test KalshiTools._mstime(1797199515652) == DateTime(2026, 12, 13, 22, 5, 15, 652)
     @test KalshiTools._isotime("2026-12-13T22:00:00") == DateTime(2026, 12, 13, 22)
     @test KalshiTools._isotime("2026-12-13T22:05:15.874") == DateTime(2026, 12, 13, 22, 5, 15, 874)

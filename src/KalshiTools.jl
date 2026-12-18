@@ -8,23 +8,21 @@ import Base: download
 import JSON
 import KalshiSDK
 
-export load, download
-
-
-# Parse fixed-point values and locate recorder files -
+# Decode files and replay both recorder subscriptions -
 include("Numbers.jl")
 include("Files.jl")
-
-
-# Read the recorder's two subscriptions -
 include("Types.jl")
 include("Reading.jl")
-
-
 include("Replay.jl")
-
-
 include("Recording.jl")
-export KalshiRecording, markets, trades, book, gaps
+
+# Aggregate observations and read or create download folders -
+include("Candles.jl")
+include("Download.jl")
+include("Fetch.jl")
+
+# Present the same trade and candle methods for both sources -
+export KalshiRecording, KalshiDownload, load, download
+export markets, trades, book, snapshot, candles, gaps
 
 end

@@ -27,3 +27,25 @@
     @test length(raw.events) == 9
     @test raw.heartbeat["counters"]["messages_orderbook_delta"] == 11
 end
+
+@testset "partial recorder input" begin
+
+    # Use one hour without a heartbeat and verify the empty-folder diagnostic -
+    path = mktempdir()
+    mkdir(joinpath(path, "data"))
+    write(joinpath(path, "events.jsonl"), "")
+    file = joinpath(path, "data", "example-2026-12-13T22.jsonl")
+    write(file, "")
+    @test_throws "hold no messages" load(KalshiRecording, path)
+
+    # Keep the snapshot after a malformed message and ignore unrelated subscriptions -
+    firstline = readline(joinpath(FIXTURES, "recording", "data", "multi-2026-12-13T22.jsonl"))
+    write(file, """{"type":"trade"}
+    {"type":"ticker"}
+    $firstline
+    """)
+    data = @test_logs (:warn, r"skipped line 1") load(KalshiRecording, path)
+    @test data.counts["skipped"] == 1
+    @test data.counts["snapshots"] == 1
+    @test occursin("no heartbeat.json", sprint(show, MIME"text/plain"(), data))
+end

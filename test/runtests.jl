@@ -21,4 +21,13 @@ include("setup.jl")
     include("reading.jl")
     include("replay.jl")
     include("recording.jl")
+
+    # Check snapshot, candles, download, fetch -
+    include("snapshot.jl")
+    include("candles.jl")
+    include("download.jl")
+    include("fetch.jl")
+
+    # Run the optional read-only API check -
+    include("network.jl")
 end

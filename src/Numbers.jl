@@ -11,7 +11,7 @@ Supply a decimal string and its maximum number of fractional digits.
 The signed integer counts units of the last decimal place.
 
 ### Throws
-An ArgumentError identifies malformed or oversized values.
+An `ArgumentError` identifies malformed or oversized values.
 """
 function _fixed(s::AbstractString, digits::Int)
 
@@ -44,7 +44,7 @@ Supply a binary contract price in dollars.
 The integer price counts ten-thousandths of a dollar.
 
 ### Throws
-An ArgumentError identifies invalid prices or excess precision.
+An `ArgumentError` identifies invalid prices or excess precision.
 """
 function _price(s::AbstractString)
 
@@ -64,7 +64,7 @@ Supply a signed quantity in contracts.
 The integer quantity counts hundredths of a contract.
 
 ### Throws
-An ArgumentError identifies invalid quantities or excess precision.
+An `ArgumentError` identifies invalid quantities or excess precision.
 """
 _size(s::AbstractString) = _fixed(s, 2)
 
@@ -74,9 +74,6 @@ Supply the price in ten-thousandths of a dollar.
 
 ### Returns
 The price is in dollars.
-
-### Throws
-All integer prices are accepted.
 """
 _dollars(price::Int) = price / _DOLLAR
 
@@ -86,9 +83,6 @@ Supply the quantity in hundredths of a contract.
 
 ### Returns
 The quantity is in contracts.
-
-### Throws
-All integer quantities are accepted.
 """
 _contracts(amount::Int) = amount / _CONTRACT
 
@@ -97,10 +91,10 @@ _contracts(amount::Int) = amount / _CONTRACT
 Supply milliseconds since the Unix epoch.
 
 ### Returns
-The timestamp is a UTC DateTime.
+The timestamp is a UTC `DateTime`.
 
 ### Throws
-An InexactError signals a value too large for a Millisecond.
+An `InexactError` signals a value too large for a `Millisecond`.
 """
 _mstime(ms::Integer) = _EPOCH + Millisecond(ms)
 
@@ -109,10 +103,10 @@ _mstime(ms::Integer) = _EPOCH + Millisecond(ms)
 Supply a UTC timestamp with optional fractional seconds and a trailing Z.
 
 ### Returns
-The DateTime retains the first three fractional digits.
+The `DateTime` retains the first three fractional digits.
 
 ### Throws
-An ArgumentError identifies an invalid UTC timestamp.
+An `ArgumentError` identifies an invalid UTC timestamp.
 """
 function _isotime(s::AbstractString)
 

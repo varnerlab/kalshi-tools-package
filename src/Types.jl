@@ -23,11 +23,12 @@ abstract type _Dataset end
 A KalshiSDK recording loaded by `load(KalshiRecording, path)`.
 
 ### Fields
-The folder `path` contains the files for the sorted `markets`.
+The field `path` names the folder. The vector `markets` lists the tickers in sorted order.
 The vector `stream` holds order book messages in arrival order and `index` gives
 their positions by market. The tables `trades`, `tops` and `gaps` hold executions,
-best quotes and intervals of missing data. The recorder supplies `events` and
-`heartbeat`. The loader supplies `counts` and the earliest and latest message
+best quotes and intervals of missing data. The vector `trade_units` preserves
+each quantity in hundredths of a contract. The recorder supplies the event log
+in `events` and its status in `heartbeat`. The loader supplies `counts` and the earliest and latest message
 times in UTC, `first_time` and `last_time`.
 """
 struct KalshiRecording <: _Dataset
@@ -43,4 +44,22 @@ struct KalshiRecording <: _Dataset
     counts::Dict{String,Int}
     first_time::DateTime
     last_time::DateTime
+    trade_units::Vector{Int}
+end
+
+"""
+A folder of market data read by `load(KalshiDownload, path)`.
+
+### Fields
+The field `path` names the folder. The dictionary `info` holds the settings
+and the vector `markets` lists the tickers in sorted order. The tables `trades` and `candles` hold executions and candlesticks.
+The field `observed` counts candles in the files before filling skipped periods.
+"""
+struct KalshiDownload <: _Dataset
+    path::String
+    info::Dict{String,Any}
+    markets::Vector{String}
+    trades::DataFrame
+    candles::DataFrame
+    observed::Int
 end

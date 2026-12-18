@@ -1,0 +1,3 @@
+{"cursor":"","trades":[
+{"trade_id":"t2","ticker":"KXC-3","yes_price_dollars":"0.3400","no_price_dollars":"0.6600","count_fp":"1.50","taker_side":"yes","created_time":"2026-12-13T22:04:30.250000Z"},
+{"trade_id":"t1","ticker":"KXC-3","yes_price_dollars":"0.3300","no_price_dollars":"0.6700","count_fp":"4.00","taker_side":"no","created_time":"2026-12-13T22:00:40.123456Z"}]}

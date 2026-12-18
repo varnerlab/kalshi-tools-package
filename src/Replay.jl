@@ -8,6 +8,7 @@ Base.@kwdef mutable struct _Book
     yes::_Side = _Side()
     no::_Side = _Side()
     gap::Int = 0
+    blank::Int = 0 # position of the missing quote published when this gap opened
     last::Union{Nothing,NTuple{4,_Value}} = nothing
 end
 
@@ -33,10 +34,11 @@ end
 Supply the resting levels for one market and its next message.
 
 ### Returns
-The result is true if all levels are positive and the best bid is below the ask.
+The result is true for positive, unique levels with no crossed or locked quotes.
+An empty side is valid.
 
 ### Throws
-Integer overflow raises an OverflowError.
+Integer overflow raises an `OverflowError`.
 """
 function _apply!(b::_Book, m::BookMessage)
 
@@ -84,10 +86,7 @@ end
 Supply the replay, market, its book and the UTC time of a change.
 
 ### Returns
-The quote table receives a row only when a price or size changes.
-
-### Throws
-All validated books are accepted.
+The quote table receives the initial observation and each later change in price or size.
 """
 function _publish!(state, market, b::_Book, time)
 
@@ -119,9 +118,6 @@ Supply the replay, market, start time and cause of missing book data.
 
 ### Returns
 Each continuous interruption has one row and blanks any published quote.
-
-### Throws
-All known and newly encountered markets are accepted.
 """
 function _gap!(state, market, time, cause)
 
@@ -130,7 +126,14 @@ function _gap!(state, market, time, cause)
     if b.gap == 0
         push!(state.gaps, (market, time, missing, cause))
         b.gap = nrow(state.gaps)
+
+        # Remember whether this interruption actually changed the quote -
+        previous = nrow(state.tops)
         _publish!(state, market, b, time)
+        b.blank = 0
+        if nrow(state.tops) > previous
+            b.blank = nrow(state.tops)
+        end
     end
     return nothing
 end
@@ -141,9 +144,6 @@ Supply the replay, start time and cause shared by the current run.
 
 ### Returns
 Every active market enters a gap unless it already has one.
-
-### Throws
-An empty market list is allowed.
 """
 function _interrupt!(state, time, cause)
 
@@ -160,8 +160,7 @@ Supply the replay and the time of a reported or inferred trade loss.
 ### Returns
 One row covers all markets from the preceding trade until the next trade.
 
-### Throws
-A missing preceding trade is allowed.
+If no preceding trade exists, the reported event time starts the interval.
 """
 function _tradegap!(state, time)
 
@@ -180,7 +179,7 @@ Supply the replay, one recorder event and its UTC time.
 The event updates run membership, connection counts and open gaps.
 
 ### Throws
-A malformed start event raises a KeyError.
+A malformed start event raises a `KeyError`.
 """
 function _event!(state, event, time)
 
@@ -221,8 +220,7 @@ Supply the replay and the next trade's market, time and sequence number.
 ### Returns
 The trade closes any pending trade gap and updates the last message time.
 
-### Throws
-The first trade on a connection needs no predecessor.
+The first trade on a connection establishes the sequence count.
 """
 function _execution!(state, market, time, seq)
 
@@ -234,6 +232,7 @@ function _execution!(state, market, time, seq)
 
     # A logged jump and an inferred jump share the same end time -
     if state.tradegap != 0
+        state.gaps.from[state.tradegap] = min(state.gaps.from[state.tradegap], time)
         state.gaps.to[state.tradegap] = time
         state.tradegap = 0
     end
@@ -249,7 +248,7 @@ Supply the replay and the next book message in arrival order.
 A valid update changes the book. The replay counts deltas discarded in a gap.
 
 ### Throws
-Integer overflow raises an OverflowError.
+Integer overflow raises an `OverflowError`.
 """
 function _update!(state, m::BookMessage)
 
@@ -277,7 +276,14 @@ function _update!(state, m::BookMessage)
     elseif b.gap != 0
 
         # A send time can slightly precede the local event that requested recovery -
-        state.gaps.from[b.gap] = min(state.gaps.from[b.gap], m.time)
+        if state.gaps.from[b.gap] > m.time
+            state.gaps.from[b.gap] = m.time
+
+            # Keep the blank quote from appearing after the restored quote -
+            if b.blank != 0
+                state.tops.time[b.blank] = m.time
+            end
+        end
         state.gaps.to[b.gap] = m.time
         b.gap = 0
     end
@@ -293,7 +299,7 @@ Supply book messages, trades and recorder events. Optional positions give the nu
 The result contains quote changes, sorted gaps and the discarded delta count.
 
 ### Throws
-Malformed event times raise an ArgumentError.
+Malformed event times raise an `ArgumentError`.
 """
 function _replay(stream, tape, events; positions=nothing)
 
@@ -308,6 +314,8 @@ function _replay(stream, tape, events; positions=nothing)
         # The last trade can follow every book message -
         istrade = i > length(stream)
         if !istrade && j <= nrow(tape)
+
+            # A file position disambiguates equal receive times -
             if isnothing(positions)
                 istrade = tape.recv[j] < stream[i].recv
             else
@@ -321,6 +329,8 @@ function _replay(stream, tape, events; positions=nothing)
         else
             recv = stream[i].recv
         end
+
+        # Apply every event preceding this message exactly once -
         while k <= length(events) && times[k] <= recv
             _event!(state, events[k], times[k])
             k += 1

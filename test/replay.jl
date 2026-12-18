@@ -33,7 +33,7 @@
     @test isequal(b.bid, [missing, 0.10, missing, 0.11, missing, 0.12, missing, 0.20])
     @test isequal(b.ask, [missing, missing, missing, 0.15, missing, 0.13, missing, missing])
 
-    # a crossed book: YES bid 0.60 and NO bid 0.45, so the YES ask is 0.55 -
+    # A YES bid of 0.60 crosses the 0.55 ask implied by a NO bid of 0.45 -
     x = DateTime(2026, 12, 13, 22)
     crossed = [KalshiTools.BookMessage(x, x, 1, "KXZ-9", true, :none, 0, 0, [(6000, 100)], [(4500, 100)])]
     empty_trades = raw.trades[1:0, :]
@@ -78,4 +78,21 @@ end
     _, loss, _ = KalshiTools._replay([a, b, bad], raw.trades[1:0, :], [failure])
     @test loss.cause == fill("write failed", 2)
     @test all(ismissing, loss.to)
+end
+
+@testset "recorder clock leads the exchange" begin
+
+    # Simulate a new snapshot sent just before the recorder wrote the local event -
+    raw = KalshiTools._readrecording(joinpath(FIXTURES, "recording"))
+    a = first(raw.stream)
+    time = a.time + Minute(1)
+    snapshot = KalshiTools.BookMessage(time, time + Millisecond(5), 3, a.market,
+        true, :none, 0, 0, a.yes, a.no)
+    event = Dict("event"=>"sequence_gap", "channel"=>"orderbook_delta", "time"=>string(time + Millisecond(2)))
+    tops, loss, _ = KalshiTools._replay([a, snapshot], raw.trades[1:0, :], [event])
+
+    # The blank quote must never reappear after the snapshot restored the book -
+    @test only(loss.from) == only(loss.to) == time
+    @test tops.time == [a.time, time, time]
+    @test isequal(tops.bid, [0.42, missing, 0.42])
 end

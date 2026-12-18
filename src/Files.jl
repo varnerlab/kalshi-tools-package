@@ -3,10 +3,10 @@
 Supply the path to a recorder folder.
 
 ### Returns
-The result is nothing when the required files are present.
+The result is `nothing` when the required files are present.
 
 ### Throws
-An ArgumentError names the missing entry or the correct loader.
+An `ArgumentError` names the missing entry or the correct loader.
 """
 function _check_recording(path::AbstractString)
 
@@ -45,16 +45,24 @@ function _datafiles(path::AbstractString)
     # Recognize only hourly files written by the recorder -
     for name in readdir(directory)
 
-        # A plain file takes precedence while gzip writes the archive -
+        # Only hourly recorder names carry a part and a label -
         m = match(r"^(.+)-(\d{4}-\d\d-\d\dT\d\d)(?:-part(\d+))?\.jsonl(\.gz)?$", name)
         file = joinpath(directory, name)
-        if isnothing(m) || !isfile(file)
+        if isnothing(m)
             continue
+        end
+
+        # A rotation between readdir and the file check can replace the listed path -
+        if !isfile(file)
+            if !isnothing(m[4]) || !isfile(file * ".gz")
+                continue
+            end
+            file *= ".gz"
         end
 
         # An unsuffixed file is the first part of the hour -
         key = (m[2], parse(Int, something(m[3], "1")), m[1])
-        if isnothing(m[4]) || !haskey(files, key)
+        if !endswith(file, ".gz") || !haskey(files, key)
             files[key] = file
         end
     end
@@ -94,4 +102,77 @@ function _lines(file::AbstractString)
         @warn "gzip could not read all of $file. Kept the lines before the error."
     end
     return readlines(seekstart(output))
+end
+
+"""
+### Arguments
+Supply the folder that should hold a completed download.
+
+### Returns
+The result is `nothing` when both metadata and at least one data file exist.
+
+### Throws
+An `ArgumentError` identifies an unfinished download or the wrong folder.
+"""
+function _check_download(path::AbstractString)
+
+    # Distinguish a recording from a download interrupted before publication -
+    if !isdir(path)
+        throw(ArgumentError("no folder at $path"))
+    elseif isdir(joinpath(path, "data")) && isfile(joinpath(path, "events.jsonl"))
+        throw(ArgumentError("this folder holds a Kalshi recording. Please use load(KalshiRecording, path)"))
+    elseif !isfile(joinpath(path, "download.json"))
+        throw(ArgumentError("no download.json in $path. This is an unfinished download"))
+    end
+
+    # One kind of data is sufficient -
+    for name in ("candles", "trades")
+
+        # A trades-only download can omit the candle directory and vice versa -
+        dir = joinpath(path, name)
+        if isdir(dir)
+
+            # Ignore directories with a JSON suffix -
+            for file in readdir(dir; join=true)
+
+                # Even a market with no trades has a JSON file -
+                if isfile(file) && endswith(file, ".json")
+                    return nothing
+                end
+            end
+        end
+    end
+    throw(ArgumentError("no candles/ or trades/ files in $path"))
+end
+
+"""
+### Arguments
+Supply the requested market tickers or the list read from the download metadata.
+
+### Returns
+Each ticker becomes one unique file name on case-insensitive filesystems.
+
+### Throws
+An `ArgumentError` identifies empty lists, duplicates or unsafe file names.
+"""
+function _tickers(markets)
+
+    # Refuse directory components and file names that would alias one another -
+    if !(markets isa AbstractVector) || isempty(markets)
+        throw(ArgumentError("markets is empty or is not a list of tickers"))
+    end
+    names = String[]
+    seen = Set{String}()
+    for market in markets
+
+        # Use a restricted alphabet for both the URL segment and file name -
+        if !(market isa AbstractString) || !occursin(r"\A[A-Za-z0-9][A-Za-z0-9_.-]*\z", market)
+            throw(ArgumentError("invalid market ticker $(repr(market))"))
+        elseif lowercase(market) in seen
+            throw(ArgumentError("duplicate market ticker $market"))
+        end
+        push!(names, market)
+        push!(seen, lowercase(market))
+    end
+    return names
 end

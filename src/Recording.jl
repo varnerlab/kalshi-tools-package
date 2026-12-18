@@ -11,7 +11,7 @@ The recording holds quote changes, trades and gaps in memory. The loader warns
 about unreadable lines and includes their count in the summary.
 
 ### Throws
-An ArgumentError identifies a missing folder, an incorrect folder type or a
+An `ArgumentError` identifies a missing folder, an incorrect folder type or a
 recording without any readable messages.
 
 ### Example
@@ -55,18 +55,20 @@ function load(::Type{KalshiRecording}, path::AbstractString)
     counts = Dict("snapshots"=>snapshots, "deltas"=>length(raw.stream)-snapshots,
         "trades"=>nrow(raw.trades), "skipped"=>raw.skipped, "dropped"=>dropped)
     return KalshiRecording(path, sort!(collect(keys(index))), raw.stream, index, raw.trades,
-        tops, losses, raw.events, raw.heartbeat, counts, first, last)
+        tops, losses, raw.events, raw.heartbeat, counts, first, last, raw.units)
 end
 
 """
+    markets(x)
+
 ### Arguments
-Supply a loaded recording or download.
+Supply a recording or download.
 
 ### Returns
 A sorted copy of the ticker list includes markets with no trades.
 
-### Throws
-Both kinds of dataset are accepted.
+### Example
+    tickers = markets(r)
 """
 markets(x::_Dataset) = copy(x.markets)
 
@@ -75,10 +77,10 @@ markets(x::_Dataset) = copy(x.markets)
 Supply a dataset, an optional ticker and optional inclusive UTC bounds.
 
 ### Returns
-The result is nothing for a valid request.
+The result is `nothing` for a valid request.
 
 ### Throws
-An ArgumentError identifies an unknown ticker or invalid bounds.
+An `ArgumentError` identifies an unknown ticker or invalid bounds.
 """
 function _window(x, market, from, to)
 
@@ -104,7 +106,7 @@ Supply a time series, an optional market and inclusive time bounds.
 The result selects rows in their original order.
 
 ### Throws
-The caller must supply a validated window.
+A missing market or time column raises an `ArgumentError`.
 """
 function _rows(table, market, from, to)
 
@@ -134,7 +136,7 @@ Each row gives the time, market, YES and NO prices in dollars, contract count,
 side taken by the initiating trader and trade ID.
 
 ### Throws
-An ArgumentError identifies an unknown market or invalid window.
+An `ArgumentError` identifies an unknown market or invalid window.
 """
 function trades(x::_Dataset; market=nothing, from=nothing, to=nothing)
 
@@ -150,13 +152,13 @@ end
 Supply a recording and optionally one ticker and inclusive UTC bounds.
 
 ### Returns
-Each row reports a change in the best YES bid or ask or its size. A missing
-side has no orders or falls in a gap. Use `gaps(...)` to distinguish the cases.
+The table gives the initial observation and each change in the best YES bid,
+ask or size. A missing side has no orders or falls in a gap. Use `gaps(...)` to distinguish the cases.
 When the window starts between changes, the first row for each known market
 gives the quote in force at `from`, up to the last recorded message.
 
 ### Throws
-An ArgumentError identifies an unknown market or invalid window.
+An `ArgumentError` identifies an unknown market or invalid window.
 """
 function book(r::KalshiRecording; market=nothing, from=nothing, to=nothing)
 
@@ -172,12 +174,14 @@ function book(r::KalshiRecording; market=nothing, from=nothing, to=nothing)
     previous = Dict{String,Int}()
     for i in eachindex(table.time)
 
-        # An observation at the window boundary already appears in the result -
+        # Track the last observation strictly before the start -
         ticker = table.market[i]
         if table.time[i] < from && (isnothing(market) || ticker == market)
             previous[ticker] = i
         end
     end
+
+    # Suppress a carried quote if a genuine observation is present -
     for i in eachindex(result.time)
 
         # Keep every genuine change at the boundary, even with equal times -
@@ -204,7 +208,7 @@ A missing recovery time means the interruption remained open. A missing market
 identifies a trade gap shared by all markets.
 
 ### Throws
-An ArgumentError identifies an unknown ticker.
+An `ArgumentError` identifies an unknown ticker.
 """
 function gaps(r::KalshiRecording; market=nothing)
 
@@ -247,4 +251,84 @@ function Base.show(io::IO, ::MIME"text/plain", r::KalshiRecording)
     else
         print(io, "none (no heartbeat.json)")
     end
+end
+
+"""
+    snapshot(r, market, time)
+
+### Arguments
+Supply a recording, a market ticker and a UTC `DateTime`. Updates at exactly
+the requested millisecond are included in file order.
+
+### Returns
+The table lists YES bids and then NO bids in descending price order on each
+side. The column `yes_price` expresses a NO bid as a YES ask. A known empty
+book has no rows.
+
+### Throws
+An `ArgumentError` identifies an unknown ticker, a time outside the recording
+or an unavailable book. A recovery snapshot is usable at its send time.
+"""
+function snapshot(r::KalshiRecording, market::AbstractString, time::DateTime)
+
+    # A trade gap has no bearing on the resting orders -
+    _window(r, market, nothing, nothing)
+    if !(r.first_time <= time <= r.last_time)
+        throw(ArgumentError("$time is outside the recording, which runs from $(r.first_time) to $(r.last_time)"))
+    end
+
+    # Reject only interruptions of this market's order book -
+    for row in eachrow(r.gaps)
+
+        # A gap includes its starting instant and excludes the next valid snapshot -
+        if isequal(row.market, market) && row.from <= time && (ismissing(row.to) || time < row.to)
+            throw(ArgumentError("$time falls in a gap of $market ($(row.cause)) from $(row.from) to $(row.to)"))
+        end
+    end
+
+    # Search in reverse file order because exchange timestamps can tie -
+    indices = r.index[market]
+    start = 0
+    for j in reverse(eachindex(indices))
+
+        # Skip later messages even when an exchange clock has moved backwards -
+        m = r.stream[indices[j]]
+        if m.snapshot && m.time <= time
+            start = j
+            break
+        end
+    end
+
+    # Trades alone cannot establish the initial book -
+    if start == 0
+        throw(ArgumentError("$time falls in a gap of $market before its first snapshot"))
+    end
+
+    # Use the same integer update and consistency rules as the original replay -
+    b = _Book()
+    for j in start:length(indices)
+
+        # Apply every eligible change in arrival order -
+        m = r.stream[indices[j]]
+        if m.time <= time && !_apply!(b, m)
+            throw(ArgumentError("inconsistent order book for $market at $(m.time)"))
+        end
+    end
+
+    # Express both sides as prices for a YES contract -
+    levels = DataFrame(side=String[], price=Float64[], size=Float64[], yes_price=Float64[])
+    for (side, bids) in (("yes", b.yes), ("no", b.no))
+
+        # Present the best bid on each side first -
+        for price in sort!(collect(keys(bids)), rev=true)
+
+            # Only a NO bid needs to be converted to an ask -
+            yes = price
+            if side == "no"
+                yes = _DOLLAR - price
+            end
+            push!(levels, (side, _dollars(price), _contracts(bids[price]), _dollars(yes)))
+        end
+    end
+    return levels
 end

@@ -1,6 +1,6 @@
 # KalshiTools Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. If neither skill is available, do the tasks in order and follow each step as written. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build the Julia package KalshiTools, which loads KalshiSDK recorder folders and Kalshi download folders into memory, rebuilds order books, and downloads trades and candlesticks from Kalshi.
 
@@ -20,11 +20,13 @@
 - Prices are stored as `Int` in units of $0.0001 and sizes as `Int` in units of 0.01 contracts. Methods return dollars and contracts as `Float64`.
 - Every time is a `DateTime` in UTC. A recorder message's time is its `sending_ts_ms`.
 - The package never writes into a recorder folder. The `download(...)` method writes only into a folder that is absent or empty, and calls only Kalshi endpoints that read.
-- Never change KalshiSDK (`/Users/jdv27/Desktop/julia_work/kalshi-api-sdk`) and never touch the running recorder (process `92978`) or its folder `recordings/earnings-2026-12-17/`, except to read it.
-- The network test and acceptance checks 3 and 4 use the user's production configuration `/Users/jdv27/Desktop/julia_work/kalshi-api-sdk/conf/Configuration.toml`, read-only, as the approved design describes. Never print or read the private key file it names.
+- Never change KalshiSDK (`/Users/jdv27/Desktop/julia_work/kalshi-api-sdk`) and never touch the running recorder (process `92978`) or its folder `/Users/jdv27/Desktop/julia_work/kalshi-api-sdk/recordings/earnings-2026-12-17/`, except to read it.
+- The network test and acceptance checks 3 and 4 use the user's production configuration `/Users/jdv27/Desktop/julia_work/kalshi-api-sdk/conf/Configuration.toml`, read-only, as the approved design describes. The code reads the private key file that configuration names only through `KalshiSDK.load_client`, to sign requests; never open, print, or copy that file yourself.
 - Code style: copy KalshiSDK's (`/Users/jdv27/Desktop/julia_work/kalshi-api-sdk/src/Recorder.jl`): a docstring on every function with `### Arguments`, `### Returns`, `### Throws` sections, a `# what this step does -` comment above each step, explicit `for` loops and `if` blocks. No anonymous functions (`x -> ...`, which also rules out `filter(x -> ...)` and `ByRow`), closures, `do` blocks, ternary operators, or `x || throw(...)` / `&& return` control flow. Internal names start with `_`.
 - The README and docstrings follow the user's writing rules in `/Users/jdv27/.claude/CLAUDE.md`: full plain sentences, every term defined at first use, and no sentence that starts with a backticked name.
-- Commit messages end with the line `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- If you add an attribution line to commit messages, it names the agent that wrote the commit.
+- Outside the package folder, the work writes only to Julia's package folder `~/.julia`, to the new folder `/Users/jdv27/Desktop/julia_work/kalshi-notebooks/checks/` (Tasks 7 and 13), and to the two new download folders of Task 13 inside `/Users/jdv27/Desktop/julia_work/kalshi-api-sdk/recordings/`. That folder holds the Oracle recording, git ignores it, and the loader reads only its `data/` subfolder, so the two new download folders change neither KalshiSDK nor the Oracle recording.
+- Network access: installing KalshiSDK clones its private GitHub repository with the user's git credentials (set `JULIA_PKG_USE_CLI_GIT=true` if Julia's own git client fails), and the network test and Task 13 read from Kalshi's production API.
 - Timing: acceptance check 2 (Task 7) needs the recorder still running; the user stops it about 16:30 UTC on 2026-12-18. Tasks 1 to 7 come first, in order.
 
 ## Review Focus
@@ -597,7 +599,7 @@ end
 ### Task 7: Acceptance checks 1 and 2 on the real recordings (before 16:30 UTC on 2026-12-18)
 
 **Files:**
-- Create: `/Users/jdv27/Desktop/julia_work/kalshi-notebooks/checks/check_recordings.jl` (outside the package; that folder is not a git repository yet, and this task does not make it one)
+- Create: `/Users/jdv27/Desktop/julia_work/kalshi-notebooks/checks/check_recordings.jl` (outside the package; the folder does not exist yet, so create it, and do not make it a git repository)
 
 **Interfaces:**
 - Consumes: `load`, `markets`, `gaps`, and the fields `counts`, `heartbeat` and `markets` of `KalshiRecording` (Task 6).
@@ -1011,13 +1013,13 @@ end
 **What the script does.** It runs checks 3 and 4 with the client from `/Users/jdv27/Desktop/julia_work/kalshi-api-sdk/conf/Configuration.toml`, prints every result, and ends with `CHECK 3 PASSED` or `CHECK 3 FAILED: <what>`, and the same for check 4. It refuses to start when either target folder already exists, so it never overwrites.
 
 1. **Check 3, the Oracle KPI download.**
-   - Take the 18 tickers from the file names in `recordings/oracle-kpi-2026-12-14/candles/`.
-   - Download them into `recordings/oracle-kpi-2026-12-14-v2/`, with `from = DateTime(2026, 12, 13, 22, 5)`, `to = DateTime(2026, 12, 15, 1, 27)` and `minutes = 1`.
+   - Take the 18 tickers from the file names in `/Users/jdv27/Desktop/julia_work/kalshi-api-sdk/recordings/oracle-kpi-2026-12-14/candles/`.
+   - Download them into `/Users/jdv27/Desktop/julia_work/kalshi-api-sdk/recordings/oracle-kpi-2026-12-14-v2/`, with `from = DateTime(2026, 12, 13, 22, 5)`, `to = DateTime(2026, 12, 15, 1, 27)` and `minutes = 1`.
    - For each market, compare the new files with the old ones: the same set of `end_period_ts` with equal candlesticks, and the same set of `trade_id`.
    - Then expect `load(KalshiDownload, ...)` to give 18 markets and 169 trades, with `round(sum(trades(d).count); digits = 2) == 30149.08`.
-   - Never change or delete `recordings/oracle-kpi-2026-12-14/`.
+   - Never change or delete `/Users/jdv27/Desktop/julia_work/kalshi-api-sdk/recordings/oracle-kpi-2026-12-14/`.
 2. **Check 4, the candlesticks built from the recording against Kalshi's.**
-   - Download the 14 markets of `markets(load(KalshiRecording, ".../recordings"))` into `recordings/oracle-mention-2026-12-14/`, with the same window and `minutes = 1`.
+   - Download the 14 markets of `markets(load(KalshiRecording, "/Users/jdv27/Desktop/julia_work/kalshi-api-sdk/recordings"))` into `/Users/jdv27/Desktop/julia_work/kalshi-api-sdk/recordings/oracle-mention-2026-12-14/`, with the same window and `minutes = 1`.
    - For each market and each minute in both tables, compare `bid_close`, `ask_close` and `volume`.
    - Print the number of minutes that match, and sort the mismatches into kinds. Count at least these two kinds, and list every other kind with three example rows:
      - Kalshi's candlesticks show a side with no orders as a bid of 0.0000 and an ask of 1.0000, as the archived candlesticks read on 2026-12-17 do, where the recording gives `missing`.

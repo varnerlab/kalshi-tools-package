@@ -1,0 +1,2 @@
+{"type":"orderbook_delta","sid":2,"seq":4,"sending_ts_ms":1797202830000,"recv_time":"2026-12-13T23:00:30.010","recv_ts_ns":0,"msg":{"market_ticker":"KXA-1","side":"no","price_dollars":"0.5600","delta_fp":"-6.00","ts_ms":1797202830000}}
+{"type":"trade","sid":1,"seq":3,"sending_ts_ms":1797203100000,"recv_time":"2026-12-13T23:05:00.010","recv_ts_ns":0,"msg":{"market_ticker":"KXA-1","yes_price_dollars":"0.4100","no_price_dollars":"0.5900","count_fp":"1.00","taker_side":"yes","trade_id":"a2","ts_ms":1797203100000}}

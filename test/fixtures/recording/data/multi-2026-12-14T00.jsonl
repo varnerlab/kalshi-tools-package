@@ -1,0 +1,3 @@
+{"type":"orderbook_snapshot","sid":2,"seq":6,"sending_ts_ms":1797206410000,"recv_time":"2026-12-14T00:00:10.010","recv_ts_ns":0,"msg":{"market_ticker":"KXA-1","yes_dollars_fp":[["0.3800","1.00"]],"no_dollars_fp":[["0.6000","1.00"]]}}
+{"type":"orderbook_delta","sid":2,"seq":7,"sending_ts_ms":1797206460000,"recv_time":"2026-12-14T00:01:00.010","recv_ts_ns":0,"msg":{"market_ticker":"KXA-1","side":"yes","price_dollars":"0.3800","delta_fp":"-2.00","ts_ms":1797206460000}}
+{"type":"orderbook_delta","sid":2,"seq":8,"sending_ts_ms":1797206520000,"recv_time":"2026-12-14T00:02:00.010","recv_ts_ns":0,"msg":{"market_ticker":"KXB-2","side":"yes","price_dollars":"0.2000","delta_fp":"3.00","ts_ms":1797206520000}}

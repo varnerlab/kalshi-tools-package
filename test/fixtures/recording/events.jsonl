@@ -1,0 +1,9 @@
+{"event":"started","time":"2026-12-13T22:00:00","pid":1,"markets":["KXA-1","KXB-2"],"level":"info"}
+{"event":"connected","time":"2026-12-13T22:00:01","level":"info"}
+{"event":"disconnected","time":"2026-12-13T22:30:00","reason":"test","level":"info"}
+{"event":"connected","time":"2026-12-13T22:30:01","level":"info"}
+{"event":"rotated","time":"2026-12-13T23:00:00","closed":"multi-2026-12-13T22.jsonl","level":"info"}
+{"event":"stopped","time":"2026-12-13T23:10:00","level":"info"}
+{"event":"started","time":"2026-12-13T23:20:00","pid":2,"markets":["KXA-1","KXB-2"],"level":"info"}
+{"event":"connected","time":"2026-12-13T23:20:01","level":"info"}
+{"event":"empty_snapshot","time":"2026-12-13T23:40:00.500","market_ticker":"KXB-2","level":"info"}

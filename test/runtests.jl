@@ -14,4 +14,11 @@ include("setup.jl")
     # Check that Julia and FileIO still own the two shared functions -
     @test KalshiTools.load === FileIO.load
     @test KalshiTools.download === Base.download
+
+    # Check numbers, files, reading, replay, recording -
+    include("numbers.jl")
+    include("files.jl")
+    include("reading.jl")
+    include("replay.jl")
+    include("recording.jl")
 end
